@@ -4375,6 +4375,7 @@ export component AppWindow inherits Window {
                     background: Theme.raised;
                     // The magnifier at the right edge searches the chat.
                     Rectangle {
+                        visible: !root.select-mode;
                         x: parent.width - 48px;
                         y: 8px;
                         width: 36px;
