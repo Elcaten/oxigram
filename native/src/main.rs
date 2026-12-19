@@ -292,9 +292,10 @@ fn main() {
         cache.join(APP_ID).join("media"),
     ));
     // Two workers are plenty for one connection and a few downloads.
+    // Keep the default stack size: Grammers' update processing can overflow a
+    // smaller stack in debug builds.
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)
-        .thread_stack_size(512 * 1024)
         .enable_all()
         .build()
         .expect("tokio runtime");
