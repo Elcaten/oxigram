@@ -1,6 +1,5 @@
-//! The pinned message bar under the chat header (Telegram's pinned bar): the
-//! newest pinned message first; a click jumps to it and the bar moves on to
-//! the one pinned before it.
+//! The pinned message preview in the chat header: newest pinned message first;
+//! a click jumps to it and the preview moves on to the one pinned before it.
 
 use oxigram_core::chats;
 use oxigram_core::tr;
