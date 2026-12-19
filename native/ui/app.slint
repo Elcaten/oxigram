@@ -3932,9 +3932,8 @@ export component AppWindow inherits Window {
                 return accept;
             }
             // Ctrl+C / X / V / A / Z in another layout ("м" for "v" in the Russian
-            // one) or as a control character (U+0016 on some systems): Slint's
-            // text fields know only the Latin letters, so the key is sent again
-            // as its Latin letter.
+            // one) or as an unambiguous control character: Slint's text fields
+            // know only the Latin letters, so the key is sent again as its Latin letter.
             if ((event.modifiers.control || event.modifiers.meta) && !event.modifiers.alt && root.latin-shortcut(event.text)) {
                 return accept;
             }

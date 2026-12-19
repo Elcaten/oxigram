@@ -1992,13 +1992,13 @@ impl App {
 }
 
 /// The Latin letter of a Ctrl shortcut typed in the Russian layout or sent as
-/// a control character (Ctrl+V as U+0016), for copy, cut, paste, select all
-/// and undo. None for the Latin letter itself and for other keys.
+/// an unambiguous control character. None for Latin letters and other keys.
 fn latin_shortcut(text: &str) -> Option<&'static str> {
     Some(match text {
         "с" | "С" | "\u{3}" => "c",
         "ч" | "Ч" | "\u{18}" => "x",
-        "м" | "М" | "\u{16}" => "v",
+        // Slint encodes right Ctrl (right Command on macOS) as U+0016.
+        "м" | "М" => "v",
         "ф" | "Ф" | "\u{1}" => "a",
         "я" | "\u{1a}" => "z",
         "Я" => "Z",
@@ -2013,7 +2013,8 @@ mod latin_shortcut_tests {
     #[test]
     fn maps_russian_layout_and_control_characters() {
         assert_eq!(latin_shortcut("м"), Some("v"));
-        assert_eq!(latin_shortcut("\u{16}"), Some("v"));
+        assert_eq!(latin_shortcut("\u{11}"), None); // Slint's left Ctrl/Command
+        assert_eq!(latin_shortcut("\u{16}"), None); // Slint's right Ctrl/Command
         assert_eq!(latin_shortcut("с"), Some("c"));
         assert_eq!(latin_shortcut("Я"), Some("Z"));
         assert_eq!(latin_shortcut("v"), None);
