@@ -3595,6 +3595,15 @@ export component AppWindow inherits Window {
     callback ask-sign-out();
 
     // Confirmation for destructive actions
+    in-out property <bool> export-open;
+    in property <string> export-title;
+    in property <bool> export-has-prev;
+    in-out property <bool> export-incremental;
+    in property <bool> export-running;
+    in property <string> export-status;
+    callback export-start(string);
+    callback export-cancel();
+
     in-out property <bool> confirm-open;
     in property <string> confirm-title;
     in property <string> confirm-text;
@@ -3977,6 +3986,8 @@ export component AppWindow inherits Window {
                 root.viewer-close();
             } else if (root.proxy-open) {
                 root.proxy-open = false;
+            } else if (root.export-open) {
+                root.export-cancel();
             } else if (root.confirm-open) {
                 root.confirm-done(false);
             } else if (root.forward-open) {
@@ -6354,6 +6365,154 @@ export component AppWindow inherits Window {
                 width: 110px;
                 clicked => {
                     root.forward-open = false;
+                }
+            }
+        }
+    }
+
+    // ---- Export chat
+    if root.export-open: Modal {
+        width: root.width;
+        height: root.height;
+        title: @tr("Export chat") + (root.export-title != "" ? ": " + root.export-title : "");
+        close => {
+            root.export-cancel();
+        }
+        if !root.export-running: VerticalLayout {
+            spacing: 8px;
+            if root.export-has-prev: Rectangle {
+                height: 26px;
+                TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        root.export-incremental = !root.export-incremental;
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 18px;
+                            height: 18px;
+                            border-radius: 4px;
+                            border-width: 1.5px;
+                            border-color: root.export-incremental ? Theme.accent : Theme.dim;
+                            background: root.export-incremental ? Theme.accent : transparent;
+                            if root.export-incremental: Path {
+                                width: 14px;
+                                height: 14px;
+                                viewbox-width: 24;
+                                viewbox-height: 24;
+                                stroke: Theme.accent-text;
+                                stroke-width: 2.5px;
+                                commands: "M5 12l5 5 9-10";
+                            }
+                        }
+                    }
+                    Text {
+                        text: @tr("Continue from last export (only new messages)");
+                        color: Theme.text;
+                        font-size: 13px;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+            Text {
+                text: @tr("Choose an export format:");
+                color: Theme.dim;
+                font-size: 13px;
+            }
+            Rectangle {
+                height: 44px;
+                border-radius: 10px;
+                background: exp-text-touch.has-hover ? Theme.hover : Theme.input;
+                exp-text-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        root.export-start("text");
+                    }
+                }
+                VerticalLayout {
+                    padding-left: 14px;
+                    padding-right: 14px;
+                    alignment: center;
+                    Text {
+                        text: @tr("Text only (chat.txt)");
+                        color: Theme.text;
+                        font-size: 14px;
+                        font-weight: 600;
+                    }
+                }
+            }
+            Rectangle {
+                height: 44px;
+                border-radius: 10px;
+                background: exp-full-touch.has-hover ? Theme.hover : Theme.input;
+                exp-full-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        root.export-start("full");
+                    }
+                }
+                VerticalLayout {
+                    padding-left: 14px;
+                    padding-right: 14px;
+                    alignment: center;
+                    Text {
+                        text: @tr("Full (text + media folder)");
+                        color: Theme.text;
+                        font-size: 14px;
+                        font-weight: 600;
+                    }
+                }
+            }
+            Rectangle {
+                height: 44px;
+                border-radius: 10px;
+                background: exp-html-touch.has-hover ? Theme.hover : Theme.input;
+                exp-html-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        root.export-start("html");
+                    }
+                }
+                VerticalLayout {
+                    padding-left: 14px;
+                    padding-right: 14px;
+                    alignment: center;
+                    Text {
+                        text: @tr("HTML viewer (index.html + media)");
+                        color: Theme.text;
+                        font-size: 14px;
+                        font-weight: 600;
+                    }
+                }
+            }
+        }
+        if root.export-running: VerticalLayout {
+            spacing: 10px;
+            Text {
+                text: root.export-status;
+                color: Theme.text;
+                font-size: 14px;
+                wrap: word-wrap;
+            }
+            Rectangle {
+                height: 36px;
+                border-radius: 8px;
+                background: exp-cancel-touch.has-hover ? Theme.hover : Theme.input;
+                exp-cancel-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        root.export-cancel();
+                    }
+                }
+                Text {
+                    text: @tr("Cancel");
+                    color: Theme.text;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
                 }
             }
         }
