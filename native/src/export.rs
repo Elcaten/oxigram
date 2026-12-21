@@ -10,7 +10,6 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
-use std::time::Duration;
 
 use chrono::{Local, TimeZone};
 use oxigram_core::chats;
@@ -20,8 +19,6 @@ use serde::{Deserialize, Serialize};
 
 use crate::{AppWindow, format, menus, run, tg, ui, with_app};
 
-const PAGE: usize = 100;
-const PAGE_PAUSE: Duration = Duration::from_millis(80);
 const STATE_FILE: &str = "exports.json";
 
 static CANCEL: OnceLock<Arc<AtomicBool>> = OnceLock::new();
@@ -139,32 +136,19 @@ fn start(mode: String) {
                 }
             };
 
-            // 1. Fetch history (newest first), stopping at `since_id` for incremental exports.
-            let mut all = Vec::new();
-            let mut before_id: Option<i32> = None;
-            loop {
-                if cancel_task.load(Ordering::Relaxed) {
-                    return Ok(ExportDone::Cancelled);
-                }
-                set_status(tr!("Fetching messages… ({})", all.len()));
-                let page = chats::history(tg(), peer, before_id, PAGE).await?;
-                if page.is_empty() {
-                    break;
-                }
-                let count = page.len();
-                let mut hit_prev = false;
-                for msg in page {
-                    if is_append && msg.id <= since_id {
-                        hit_prev = true;
-                        break;
-                    }
-                    before_id = Some(msg.id);
-                    all.push(msg);
-                }
-                if hit_prev || count < PAGE {
-                    break;
-                }
-                tokio::time::sleep(PAGE_PAUSE).await;
+            // 1. Fetch history (newest first) directly without SQLite churn,
+            // stopping at `since_id` for incremental exports.
+            set_status(tr!("Fetching messages… ({})", 0));
+            let mut all = chats::export_history(
+                tg(),
+                peer,
+                is_append.then_some(since_id),
+                &cancel_task,
+                |n| set_status(tr!("Fetching messages… ({})", n)),
+            )
+            .await?;
+            if cancel_task.load(Ordering::Relaxed) {
+                return Ok(ExportDone::Cancelled);
             }
             all.reverse();
 

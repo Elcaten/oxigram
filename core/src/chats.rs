@@ -136,6 +136,42 @@ pub async fn history(
     Ok(rows)
 }
 
+/// Streams a chat's history from newest to oldest without touching SQLite
+/// (much faster for large exports). Stops when `stop_at_id` is reached
+/// (inclusive), when `cancel` is set, or at the start of the chat.
+pub async fn export_history(
+    tg: &Telegram,
+    peer_id: i64,
+    stop_at_id: Option<i32>,
+    cancel: &std::sync::atomic::AtomicBool,
+    mut on_progress: impl FnMut(usize) + Send,
+) -> Result<Vec<MessageRow>, UiError> {
+    let handles = tg.handles().await?;
+    let peer = resolve_peer(&handles, peer_id).await?;
+    let mut iter = handles.client.iter_messages(peer);
+    let mut rows = Vec::new();
+    let timeout_dur = std::time::Duration::from_secs(30);
+    while let Some(message) = tokio::time::timeout(timeout_dur, iter.next())
+        .await
+        .map_err(|_| UiError::new("TIMEOUT", "timed out fetching messages"))??
+    {
+        if cancel.load(std::sync::atomic::Ordering::Relaxed) {
+            break;
+        }
+        if let Some(stop) = stop_at_id
+            && message.id() <= stop
+        {
+            break;
+        }
+        rows.push(message_row(&message, peer_id));
+        if rows.len() % 50 == 0 {
+            on_progress(rows.len());
+        }
+    }
+    on_progress(rows.len());
+    Ok(rows)
+}
+
 /// One page of a chat's shared media of one kind ("media" = photos and
 /// videos, "file", "link", "voice", "audio"), newest first, older than
 /// `before_id`. Not cached: the profile panel asks for it on demand.
