@@ -96,7 +96,7 @@ fn extension(name: &str) -> String {
 }
 
 /// The name as the core saves it (characters Windows refuses replaced).
-fn safe_name(name: &str) -> String {
+pub(crate) fn safe_name(name: &str) -> String {
     name.chars()
         .map(|c| match c {
             '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*' => '_',

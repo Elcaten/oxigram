@@ -15,6 +15,7 @@ mod buttons;
 mod contacts;
 mod context_menu;
 mod drafts;
+mod export;
 mod files;
 mod folders;
 mod countries;
@@ -165,6 +166,7 @@ struct App {
     revealed_spoilers: HashSet<i32>,
     /// Visited chats for Mouse 4 / Mouse 5 back/forward navigation.
     nav_history: ChatHistory,
+    export_peer: Option<i64>,
     online: bool,
     last_sync: std::time::Instant,
     was_focused: bool,
@@ -352,6 +354,7 @@ fn main() {
             pinned: pinned::Pinned::default(),
             revealed_spoilers: HashSet::new(),
             nav_history: ChatHistory::default(),
+            export_peer: None,
             dialogs_epoch: 0,
             online: true,
             last_sync: std::time::Instant::now(),
@@ -456,6 +459,7 @@ fn main() {
     proxy::wire(&ui);
     folders::wire(&ui);
     drafts::wire(&ui);
+    export::wire(&ui);
     contacts::wire(&ui);
     profile::wire(&ui);
     pinned::wire(&ui);
