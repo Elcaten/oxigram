@@ -2238,3 +2238,6 @@ msgstr "Добавлено {} новых сообщений в {}"
 
 msgid "Continue from last export (only new messages)"
 msgstr "Продолжить с прошлого экспорта (только новые)"
+
+msgid "Menu"
+msgstr "Меню"
