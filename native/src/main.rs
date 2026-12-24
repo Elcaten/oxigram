@@ -12,6 +12,7 @@
 mod audio;
 mod autostart;
 mod buttons;
+mod bot_menu;
 mod contacts;
 mod context_menu;
 mod drafts;
@@ -162,6 +163,8 @@ struct App {
     replies: replies::Replies,
     /// Pinned messages of the open chat.
     pinned: pinned::Pinned,
+    /// Bot command list for the open bot chat.
+    bot_menu: bot_menu::BotMenu,
     /// Message IDs whose spoiler mask was tapped open during this chat session.
     revealed_spoilers: HashSet<i32>,
     /// Visited chats for Mouse 4 / Mouse 5 back/forward navigation.
@@ -352,6 +355,7 @@ fn main() {
             search: search::State::new(&ui),
             replies: replies::Replies::default(),
             pinned: pinned::Pinned::default(),
+            bot_menu: bot_menu::BotMenu::default(),
             revealed_spoilers: HashSet::new(),
             nav_history: ChatHistory::default(),
             export_peer: None,
@@ -463,6 +467,7 @@ fn main() {
     contacts::wire(&ui);
     profile::wire(&ui);
     pinned::wire(&ui);
+    bot_menu::wire(&ui);
     picker::wire(&ui);
     ui.on_want_sender_avatar(request_sender_avatar);
     ui.on_reveal_spoiler(|id| {
@@ -572,6 +577,7 @@ fn forget_view() {
         app.avatar_pending.clear();
         app.replies.clear();
         app.pinned = pinned::Pinned::default();
+        app.bot_menu = bot_menu::BotMenu::default();
         app.revealed_spoilers.clear();
         app.nav_history = ChatHistory::default();
         app.selected.clear();
@@ -582,6 +588,7 @@ fn forget_view() {
         app.prefetched = false;
         if let Some(ui) = app.ui.upgrade() {
             app.search.reset(&ui);
+            bot_menu::clear_ui(&ui);
             ui.set_pinned_text(SharedString::new());
             ui.set_chat_open(false);
             ui.set_settings_open(false);
@@ -743,6 +750,7 @@ fn wire_main(ui: &AppWindow) {
             app.thumbs.clear();
             app.selected.clear();
             app.pinned = pinned::Pinned::default();
+        app.bot_menu = bot_menu::BotMenu::default();
             app.revealed_spoilers.clear();
             if let Some(ui) = app.ui.upgrade() {
                 ui.set_select_mode(false);
@@ -750,6 +758,7 @@ fn wire_main(ui: &AppWindow) {
             app.set_messages(Vec::new());
             if let Some(ui) = app.ui.upgrade() {
                 app.search.reset(&ui);
+                bot_menu::clear_ui(&ui);
                 ui.set_pinned_text(SharedString::new());
                 ui.set_chat_open(false);
                 ui.set_info_open(false);
@@ -1214,7 +1223,13 @@ fn open_chat_internal(peer: i64, target: Option<i32>, record_history: bool) {
     request_avatar(peer);
 
     // Member counts for groups and channels come with the full profile.
-    let kind = with_app(|app| app.dialog(peer).map(|d| d.kind.clone())).flatten();
+    let (kind, is_bot) = with_app(|app| {
+        app.dialog(peer)
+            .map(|d| (Some(d.kind.clone()), d.bot))
+            .unwrap_or((None, false))
+    })
+    .unwrap_or((None, false));
+    bot_menu::load(peer, is_bot, generation);
     if matches!(kind.as_deref(), Some("group" | "channel")) {
         run(async move { chats::peer_info(tg(), peer).await }, move |info| {
             with_app(|app| {

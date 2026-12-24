@@ -741,6 +741,41 @@ pub struct MediaCount {
     pub count: i32,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct BotCommandInfo {
+    pub command: String,
+    pub description: String,
+}
+
+/// Fetches the command list published by a bot in its `BotInfo`.
+/// Returns an empty list for non-bots or bots without registered commands.
+pub async fn bot_commands(tg: &Telegram, peer_id: i64) -> Result<Vec<BotCommandInfo>, UiError> {
+    let handles = tg.handles().await?;
+    let peer_ref = resolve_peer(&handles, peer_id).await?;
+    if !matches!(peer_ref.id.kind(), PeerKind::User) {
+        return Ok(Vec::new());
+    }
+    let request = tl::functions::users::GetFullUser {
+        id: (&peer_ref).into(),
+    };
+    let tl::enums::users::UserFull::Full(full) = handles.client.invoke(&request).await?;
+    let tl::enums::UserFull::Full(user) = full.full_user;
+    let Some(tl::enums::BotInfo::Info(info)) = user.bot_info else {
+        return Ok(Vec::new());
+    };
+    let commands = info
+        .commands
+        .unwrap_or_default()
+        .into_iter()
+        .map(|tl::enums::BotCommand::Command(cmd)| BotCommandInfo {
+            command: cmd.command.trim_start_matches('/').to_owned(),
+            description: cmd.description,
+        })
+        .filter(|cmd| !cmd.command.is_empty())
+        .collect();
+    Ok(commands)
+}
+
 /// The shared-media sections of a profile, in Telegram's order.
 const MEDIA_FILTERS: [(&str, tl::enums::MessagesFilter); 7] = [
     ("photo", tl::enums::MessagesFilter::InputMessagesFilterPhotos),

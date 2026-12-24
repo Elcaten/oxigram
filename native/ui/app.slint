@@ -126,6 +126,11 @@ export struct SharedItem {
     kind: string,
 }
 
+export struct BotCommandItem {
+    command: string,
+    description: string,
+}
+
 // One picture inside a bubble (a whole single picture, or an album cell).
 // Geometry is in logical pixels at the natural size; the bubble scales it.
 export struct MediaCell {
@@ -3493,6 +3498,13 @@ export component AppWindow inherits Window {
     in-out property <string> composer-text <=> composer.text;
     callback composer-changed(string);
 
+    // Bot command menu and `/` autocomplete
+    in property <[BotCommandItem]> bot-commands;
+    in property <[BotCommandItem]> bot-command-suggestions;
+    in-out property <bool> bot-menu-open;
+    callback send-bot-command(string);
+    callback pick-bot-suggestion(string);
+
     // Contacts window
     in-out property <bool> contacts-open;
     in property <[ContactItem]> contacts-items;
@@ -3999,6 +4011,8 @@ export component AppWindow inherits Window {
                 root.settings-open = false;
             } else if (root.drawer-open) {
                 root.drawer-open = false;
+            } else if (root.bot-menu-open) {
+                root.bot-menu-open = false;
             } else if (root.select-mode) {
                 root.select-cancel();
             } else if (root.bar-mode != "") {
@@ -5132,6 +5146,63 @@ export component AppWindow inherits Window {
                     }
                 }
 
+                // Bot command menu (via ≡ Menu button) or `/` autocomplete above the composer.
+                if root.chat-can-post && ((root.bot-menu-open && root.bot-commands.length > 0) || (!root.bot-menu-open && root.bot-command-suggestions.length > 0)): bot-cmd-popup := Rectangle {
+                    property <bool> show-menu: root.bot-menu-open && root.bot-commands.length > 0;
+                    property <[BotCommandItem]> items: self.show-menu ? root.bot-commands : root.bot-command-suggestions;
+                    height: min(240px, self.items.length * 46px + 12px);
+                    background: Theme.raised;
+                    property <length> cmd-side: max(12px, (self.width - Theme.column) / 2 + 16px);
+                    Rectangle {
+                        y: 0;
+                        height: 1px;
+                        background: Theme.border;
+                    }
+                    ScrollView {
+                        x: parent.cmd-side;
+                        y: 6px;
+                        width: parent.width - 2 * parent.cmd-side;
+                        height: parent.height - 12px;
+                        VerticalLayout {
+                            spacing: 2px;
+                            for cmd in bot-cmd-popup.items: Rectangle {
+                                height: 44px;
+                                border-radius: 8px;
+                                background: cmd-touch.has-hover ? Theme.hover : transparent;
+                                cmd-touch := TouchArea {
+                                    mouse-cursor: pointer;
+                                    clicked => {
+                                        if (root.bot-menu-open) {
+                                            root.send-bot-command(cmd.command);
+                                        } else {
+                                            root.pick-bot-suggestion(cmd.command);
+                                        }
+                                    }
+                                }
+                                VerticalLayout {
+                                    x: 12px;
+                                    width: parent.width - 24px;
+                                    alignment: center;
+                                    spacing: 1px;
+                                    Text {
+                                        text: cmd.command;
+                                        color: Theme.accent;
+                                        font-size: 13.5px;
+                                        font-weight: 600;
+                                        overflow: elide;
+                                    }
+                                    if cmd.description != "": Text {
+                                        text: cmd.description;
+                                        color: Theme.dim;
+                                        font-size: 12px;
+                                        overflow: elide;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // Emoji, stickers & saved GIFs picker above the composer.
                 if root.chat-can-post && root.picker-open: Rectangle {
                     height: 230px;
@@ -5367,6 +5438,45 @@ export component AppWindow inherits Window {
                         padding-bottom: 8px;
                         spacing: 8px;
                         alignment: stretch;
+                        if root.bot-commands.length > 0 && root.bar-mode != "edit": VerticalLayout {
+                            alignment: end;
+                            Rectangle {
+                                width: menu-btn-row.preferred-width + 20px;
+                                height: 40px;
+                                border-radius: 20px;
+                                background: root.bot-menu-open || bot-menu-touch.has-hover ? Theme.hover : Theme.input;
+                                bot-menu-touch := TouchArea {
+                                    mouse-cursor: pointer;
+                                    clicked => {
+                                        if (root.bot-menu-open) {
+                                            root.bot-menu-open = false;
+                                        } else {
+                                            root.picker-open = false;
+                                            root.bot-menu-open = true;
+                                        }
+                                    }
+                                }
+                                menu-btn-row := HorizontalLayout {
+                                    x: 10px;
+                                    spacing: 5px;
+                                    alignment: center;
+                                    StrokeIcon {
+                                        size: 16px;
+                                        stroke-width: 2px;
+                                        tint: root.bot-menu-open ? Theme.accent : Theme.dim;
+                                        commands: "M4 6h16M4 12h16M4 18h16";
+                                    }
+                                    Text {
+                                        text: @tr("Menu");
+                                        color: root.bot-menu-open ? Theme.accent : Theme.text;
+                                        font-size: 13px;
+                                        font-weight: 600;
+                                        vertical-alignment: center;
+                                    }
+                                }
+                            }
+                        }
+
                         VerticalLayout {
                             alignment: end;
                             Rectangle {
@@ -5505,6 +5615,7 @@ export component AppWindow inherits Window {
                                         if (root.picker-open) {
                                             root.picker-open = false;
                                         } else {
+                                            root.bot-menu-open = false;
                                             root.picker-load(root.picker-tab);
                                         }
                                     }
